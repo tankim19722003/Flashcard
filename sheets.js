@@ -30,6 +30,7 @@ async function sheets(path, body) {
     ...(body && { body: JSON.stringify(body) })
   });
   const result = await response.json();
+  if (response.status === 401) { try { sessionStorage.removeItem('hanzi-google-session'); } catch {} }
   if (!response.ok) throw new Error(result.error?.message || String(response.status));
   return result;
 }
@@ -144,7 +145,19 @@ async function connect(interactive = false) {
     token = await new Promise((resolve, reject) => {
       const client = window.google.accounts.oauth2.initTokenClient({
         client_id: clientId, scope: 'https://www.googleapis.com/auth/spreadsheets',
-        callback: result => result.access_token ? resolve(result.access_token) : reject(new Error(result.error_description || 'Chưa được cấp quyền.')),
+        callback: result => {
+          if (!result.access_token) {
+            reject(new Error(result.error_description || 'Google authorization failed.'));
+            return;
+          }
+          try {
+            sessionStorage.setItem('hanzi-google-session', JSON.stringify({
+              clientId, token: result.access_token,
+              expiresAt: Date.now() + Number(result.expires_in || 0) * 1000
+            }));
+          } catch {}
+          resolve(result.access_token);
+        },
         error_callback: () => reject(new Error('Chưa hoàn tất đăng nhập Google.'))
       });
       client.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
@@ -159,8 +172,22 @@ $('#sheetsAccountForm').onsubmit = event => {
   event.preventDefault();
   connect(true);
 };
-if (clientInput.value) {
-  const start = () => connect(false);
-  if (window.google?.accounts?.oauth2) start();
-  else window.addEventListener('load', start, { once: true });
+async function restoreSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('hanzi-google-session') || 'null');
+    if (!saved || saved.clientId !== clientInput.value.trim() ||
+        typeof saved.token !== 'string' || !saved.token ||
+        !(saved.expiresAt > Date.now() + 60000)) {
+      sessionStorage.removeItem('hanzi-google-session');
+      lock();
+      return;
+    }
+    token = saved.token;
+    await initializeLibrary();
+    gate.close();
+    shell.inert = false;
+  } catch (error) {
+    lock(error.message);
+  }
 }
+if (clientInput.value) restoreSession();
