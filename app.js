@@ -17,7 +17,7 @@ function render() { renderCollections(); renderContent(); }
 function renderCollections() {
   const list = $('#collectionList');
   if (!data.collections.length) { list.innerHTML = '<div class="collection-empty">Chưa có bộ sưu tập</div>'; return; }
-  list.innerHTML = data.collections.map((collection, index) => `<div class="collection-item ${collection.id === activeId ? 'active' : ''}" data-collection="${escapeHtml(collection.id)}"><span class="collection-icon">${index % 2 ? '◈' : '▧'}</span><span>${escapeHtml(collection.name)}</span><span class="collection-count">${collection.cards.length}</span></div>`).join('');
+  list.innerHTML = [...data.collections].reverse().map((collection, index) => `<div class="collection-item ${collection.id === activeId ? 'active' : ''}" data-collection="${escapeHtml(collection.id)}"><span class="collection-icon">${index % 2 ? '◈' : '▧'}</span><span>${escapeHtml(collection.name)}</span><span class="collection-count">${collection.cards.length}</span></div>`).join('');
   $$('.collection-item').forEach((item) => item.addEventListener('click', () => { activeId = item.dataset.collection; cardIndex = 0; flipped = false; render(); }));
 }
 function renderContent() {
