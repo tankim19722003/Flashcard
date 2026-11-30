@@ -1,14 +1,8 @@
-const STORAGE_KEY = 'hanzi-flashcards-v1';
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const uid = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-const starterData = { collections: [{ id: 'starter', name: 'Từ vựng cơ bản', cards: [
-  { id: uid(), front: '你好', back: 'nǐ hǎo\nxin chào', style: 'paper' },
-  { id: uid(), front: '谢谢', back: 'xiè xie\ncảm ơn', style: 'sage' },
-  { id: uid(), front: '朋友', back: 'péng you\nbạn bè', style: 'peach' }
-]}] };
-let data = loadData();
-let activeId = data.collections[0]?.id || null;
+let data = { collections: [] };
+let activeId = null;
 let cardIndex = 0;
 let flipped = false;
 let view = 'study';
@@ -16,21 +10,10 @@ let editingCardId = null;
 let editingCollection = false;
 let toastTimer;
 
-function loadData() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (parsed && Array.isArray(parsed.collections)) return parsed;
-  } catch (error) { console.warn('Không đọc được dữ liệu flashcard:', error); }
-  return structuredClone(starterData);
-}
-function saveData() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); $('.save-state').innerHTML = '<i></i> Đã lưu trên thiết bị'; }
-  catch (error) { $('.save-state').innerHTML = '<i style="background:#c47b5a"></i> Không thể lưu'; toast('Bộ nhớ trình duyệt đã đầy. Hãy xuất dữ liệu để sao lưu.'); }
-}
 function currentCollection() { return data.collections.find((item) => item.id === activeId) || null; }
 function escapeHtml(value = '') { return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
 function toast(message) { const node = $('#toast'); node.textContent = message; node.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 2400); }
-function render() { renderCollections(); renderContent(); saveData(); }
+function render() { renderCollections(); renderContent(); }
 function renderCollections() {
   const list = $('#collectionList');
   if (!data.collections.length) { list.innerHTML = '<div class="collection-empty">Chưa có bộ sưu tập</div>'; return; }
@@ -75,7 +58,7 @@ function renderAllCards(collection) {
 }
 function openNewCollection() { editingCollection = false; $('#collectionDialogTitle').textContent = 'Bộ sưu tập mới'; $('#collectionName').value = ''; $('#saveCollectionBtn').textContent = 'Tạo bộ sưu tập'; $('#collectionDialog').showModal(); setTimeout(() => $('#collectionName').focus(), 50); }
 function openEditCollection() { const collection = currentCollection(); if (!collection) return; editingCollection = true; $('#collectionDialogTitle').textContent = 'Đổi tên bộ sưu tập'; $('#collectionName').value = collection.name; $('#saveCollectionBtn').textContent = 'Lưu thay đổi'; $('#collectionDialog').showModal(); setTimeout(() => $('#collectionName').focus(), 50); }
-function deleteCollection() {
+async function deleteCollection() {
   const collection = currentCollection();
   if (!collection) return;
   const confirmed = window.confirm(`Xoá bộ sưu tập “${collection.name}” và toàn bộ ${collection.cards.length} flashcard bên trong?`);
@@ -84,7 +67,7 @@ function deleteCollection() {
   activeId = data.collections[0]?.id || null;
   cardIndex = 0;
   flipped = false;
-  render();
+  if (!await saveChanges()) return;
   toast('Đã xoá bộ sưu tập.');
 }
 function openCardDialog(cardId = null) {
@@ -96,7 +79,7 @@ function openCardDialog(cardId = null) {
   $('#saveCardBtn').textContent = card ? 'Lưu thay đổi' : 'Lưu flashcard';
   $('#cardDialog').showModal(); setTimeout(() => $('#frontText').focus(), 50);
 }
-function deleteCard(cardId) {
+async function deleteCard(cardId) {
   const collection = currentCollection();
   const card = collection?.cards.find((item) => item.id === cardId);
   if (!collection || !card) return;
@@ -104,7 +87,7 @@ function deleteCard(cardId) {
   collection.cards = collection.cards.filter((item) => item.id !== cardId);
   cardIndex = Math.min(cardIndex, Math.max(0, collection.cards.length - 1));
   flipped = false;
-  render();
+  if (!await saveChanges()) return;
   toast('Đã xoá flashcard.');
 }
 $('#newCollectionBtn').onclick = openNewCollection;
@@ -115,21 +98,21 @@ $$('[data-close-dialog]').forEach((button) => button.addEventListener('click', (
   document.getElementById(button.dataset.closeDialog)?.close();
 }));
 $$('.tab').forEach((tab) => tab.addEventListener('click', () => { view = tab.dataset.view; $$('.tab').forEach((item) => item.classList.toggle('active', item === tab)); renderContent(); }));
-$('#collectionForm').addEventListener('submit', (event) => {
+$('#collectionForm').addEventListener('submit', async (event) => {
   if (event.submitter?.value === 'cancel') { event.preventDefault(); $('#collectionDialog').close(); return; }
   event.preventDefault(); const name = $('#collectionName').value.trim(); if (!name) return;
   if (editingCollection) { const collection = currentCollection(); if (collection) collection.name = name; }
   else { const collection = { id: uid(), name, cards: [] }; data.collections.push(collection); activeId = collection.id; cardIndex = 0; view = 'study'; }
-  $('#collectionDialog').close(); render(); toast(editingCollection ? 'Đã cập nhật bộ sưu tập.' : 'Đã tạo bộ sưu tập.');
+  $('#collectionDialog').close(); if (!await saveChanges()) return; toast(editingCollection ? 'Đã cập nhật bộ sưu tập.' : 'Đã tạo bộ sưu tập.');
 });
-$('#cardForm').addEventListener('submit', (event) => {
+$('#cardForm').addEventListener('submit', async (event) => {
   if (event.submitter?.value === 'cancel') { event.preventDefault(); $('#cardDialog').close(); return; }
   event.preventDefault(); const collection = currentCollection(); if (!collection) return;
   const card = { id: editingCardId || uid(), front: $('#frontText').value.trim(), back: $('#backText').value.trim(), style: $('input[name="cardStyle"]:checked').value };
   if (!card.front || !card.back) return;
   if (editingCardId) { const index = collection.cards.findIndex((item) => item.id === editingCardId); if (index >= 0) collection.cards[index] = card; }
   else { collection.cards.push(card); cardIndex = collection.cards.length - 1; view = 'study'; }
-  flipped = false; $('#cardDialog').close(); render(); toast(editingCardId ? 'Đã cập nhật flashcard.' : 'Đã thêm flashcard.');
+  flipped = false; $('#cardDialog').close(); if (!await saveChanges()) return; toast(editingCardId ? 'Đã cập nhật flashcard.' : 'Đã thêm flashcard.');
 });
 $('#backupBtn').onclick = () => {
   const backup = { version: 1, exportedAt: new Date().toISOString(), collections: data.collections };
@@ -160,14 +143,13 @@ $('#importFile').addEventListener('change', async (event) => {
         style: ['paper', 'ink', 'peach', 'sage'].includes(card.style) ? card.style : 'paper'
       }))
     }));
-    if (!window.confirm(`Nhập ${importedCollections.length} bộ sưu tập và thay thế dữ liệu hiện có trên thiết bị này?`)) return;
+    if (!window.confirm(`Nhập ${importedCollections.length} bộ sưu tập và thay thế dữ liệu hiện có trên Google Sheets?`)) return;
     data = { collections: importedCollections };
     activeId = data.collections[0]?.id || null;
     cardIndex = 0;
     flipped = false;
-    render();
+    if (!await saveChanges()) return;
     toast('Đã nhập dữ liệu JSON.');
   } catch { toast('Tệp JSON không hợp lệ hoặc không đúng định dạng Hanzi.'); }
   finally { event.target.value = ''; }
 });
-render();

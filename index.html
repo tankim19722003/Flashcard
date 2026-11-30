@@ -9,11 +9,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell" inert>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Hanzi trang chủ"><span class="brand-mark">汉</span><span>hanzi<span class="brand-dot">.</span></span></a>
       <div class="top-actions">
-        <span class="save-state"><i></i> Đã lưu trên thiết bị</span>
+        <button class="file-action-btn" id="sheetsBtn" type="button">Google Sheets</button>
+        <span class="save-state"><i></i> Google Sheets</span>
         <button class="file-action-btn" id="importBtn" type="button">Nhập JSON</button>
         <button class="file-action-btn export-btn" id="backupBtn" type="button">Xuất JSON</button>
       </div>
@@ -24,7 +25,7 @@
         <aside class="sidebar">
           <div class="section-heading"><div><div class="eyebrow small">THƯ VIỆN</div><h2>Bộ sưu tập</h2></div><button class="add-collection" id="newCollectionBtn" aria-label="Tạo bộ sưu tập">+</button></div>
           <div class="collection-list" id="collectionList"></div>
-          <div class="sidebar-note"><span>✳</span><p>Dữ liệu được lưu riêng trên thiết bị này.</p></div>
+          <div class="sidebar-note"><span>✳</span><p>Dữ liệu được lưu trên Google Sheets.</p></div>
         </aside>
 
         <section class="content" id="contentArea">
@@ -43,6 +44,18 @@
   <dialog id="cardDialog" class="modal card-modal"><form method="dialog" id="cardForm" novalidate><div class="modal-top"><div class="eyebrow small">THẺ HỌC MỚI</div><button class="close-btn" type="button" data-close-dialog="cardDialog" aria-label="Đóng">×</button></div><h2 id="cardDialogTitle">Thêm flashcard</h2><label class="field-label" for="frontText">Mặt trước <span>· phần sẽ hiện khi ôn tập</span></label><input id="frontText" class="input hanzi-input" maxlength="100" placeholder="你好" required><label class="field-label" for="backText">Mặt sau <span>· nghĩa, pinyin hoặc ghi chú</span></label><textarea id="backText" class="input" rows="3" maxlength="500" placeholder="nǐ hǎo · xin chào" required></textarea><div class="field-label style-label">Kiểu thẻ</div><div class="style-picker"><label class="style-option"><input type="radio" name="cardStyle" value="paper" checked><span class="style-swatch swatch-paper">Aa</span><span>Giấy mộc</span></label><label class="style-option"><input type="radio" name="cardStyle" value="ink"><span class="style-swatch swatch-ink">Aa</span><span>Mực tàu</span></label><label class="style-option"><input type="radio" name="cardStyle" value="peach"><span class="style-swatch swatch-peach">Aa</span><span>Đào phấn</span></label><label class="style-option"><input type="radio" name="cardStyle" value="sage"><span class="style-swatch swatch-sage">Aa</span><span>Trà xanh</span></label></div><div class="modal-actions"><button class="secondary-btn" type="button" data-close-dialog="cardDialog">Huỷ</button><button class="primary-btn" id="saveCardBtn" value="default">Lưu flashcard</button></div></form></dialog>
   <input id="importFile" type="file" accept="application/json,.json" hidden>
   <div id="toast" class="toast" role="status"></div>
+  <dialog id="sheetsDialog" class="modal" aria-labelledby="sheetsTitle">
+    <div class="modal-top"><h2 id="sheetsTitle">Google Sheets</h2></div>
+    <form id="sheetsAccountForm">
+      <label class="field-label" for="sheetsClient">OAuth Client ID</label>
+      <input class="input" id="sheetsClient" required placeholder="….apps.googleusercontent.com">
+      <p>Đăng nhập để mở bộ sưu tập trên Google Sheets.</p>
+      <button class="primary-btn">Kết nối Google</button>
+    </form>
+    <p id="sheetsStatus" role="status"></p>
+  </dialog>
   <script src="app.js"></script>
+  <script src="sheets.js"></script>
+  <script async src="https://accounts.google.com/gsi/client"></script>
 </body>
 </html>
