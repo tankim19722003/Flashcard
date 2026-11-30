@@ -20,7 +20,8 @@ function lock(message = '') {
   if (!gate.open) gate.showModal();
 }
 gate.oncancel = event => event.preventDefault();
-lock();
+shell.inert = true;
+if (!clientInput.value) lock();
 
 async function sheets(path, body) {
   const response = await fetch(endpoint + path, {
@@ -123,14 +124,13 @@ async function saveChanges() {
 }
 
 $('#sheetsBtn').onclick = () => lock();
-$('#sheetsAccountForm').onsubmit = async event => {
-  event.preventDefault();
+async function connect(interactive = false) {
   if (busy) return;
   const clientId = clientInput.value.trim();
-  if (!clientId) return;
+  if (!clientId) { lock(); return; }
   try { localStorage.setItem('hanzi-sheets-client-id', clientId); } catch {}
   busy = true;
-  const button = event.currentTarget.querySelector('button');
+  const button = $('#sheetsAccountForm').querySelector('button');
   button.disabled = true;
   try {
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -142,15 +142,25 @@ $('#sheetsAccountForm').onsubmit = async event => {
     }
     status.textContent = 'Đang kết nối Google…';
     token = await new Promise((resolve, reject) => {
-      window.google.accounts.oauth2.initTokenClient({
+      const client = window.google.accounts.oauth2.initTokenClient({
         client_id: clientId, scope: 'https://www.googleapis.com/auth/spreadsheets',
         callback: result => result.access_token ? resolve(result.access_token) : reject(new Error(result.error_description || 'Chưa được cấp quyền.')),
         error_callback: () => reject(new Error('Chưa hoàn tất đăng nhập Google.'))
-      }).requestAccessToken();
+      });
+      client.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
     });
     await initializeLibrary();
     gate.close();
     shell.inert = false;
-  } catch (error) { lock(error.message); }
+  } catch (error) { lock(interactive ? error.message : 'Phiên Google cần được kết nối lại.'); }
   finally { busy = false; button.disabled = false; }
+}
+$('#sheetsAccountForm').onsubmit = event => {
+  event.preventDefault();
+  connect(true);
 };
+if (clientInput.value) {
+  const start = () => connect(false);
+  if (window.google?.accounts?.oauth2) start();
+  else window.addEventListener('load', start, { once: true });
+}
