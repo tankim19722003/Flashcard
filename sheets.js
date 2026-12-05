@@ -74,7 +74,7 @@ async function loadLibrary() {
   }
   data = { collections: Array.from(collections.values(), item => ({ ...item, cards: [...item.cards.values()] })) };
   confirmed = structuredClone(data);
-  if (!currentCollection()) activeId = data.collections[0]?.id || null;
+  if (!currentCollection()) activeId = data.collections[data.collections.length - 1]?.id || null;
   render();
 }
 

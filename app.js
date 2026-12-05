@@ -64,7 +64,7 @@ async function deleteCollection() {
   const confirmed = window.confirm(`Xoá bộ sưu tập “${collection.name}” và toàn bộ ${collection.cards.length} flashcard bên trong?`);
   if (!confirmed) return;
   data.collections = data.collections.filter((item) => item.id !== collection.id);
-  activeId = data.collections[0]?.id || null;
+  activeId = data.collections[data.collections.length - 1]?.id || null;
   cardIndex = 0;
   flipped = false;
   if (!await saveChanges()) return;
@@ -145,7 +145,7 @@ $('#importFile').addEventListener('change', async (event) => {
     }));
     if (!window.confirm(`Nhập ${importedCollections.length} bộ sưu tập và thay thế dữ liệu hiện có trên Google Sheets?`)) return;
     data = { collections: importedCollections };
-    activeId = data.collections[0]?.id || null;
+    activeId = data.collections[data.collections.length - 1]?.id || null;
     cardIndex = 0;
     flipped = false;
     if (!await saveChanges()) return;
